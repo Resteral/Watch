@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KidWatch AI — Parent Companion</title>
+  <meta name="description" content="Monitor your child's smartwatch activity, location, health, and alerts from one premium dashboard." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ===== ANIMATED BACKGROUND ===== -->
+<div class="bg-orbs" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<!-- ===== TOAST CONTAINER ===== -->
+<div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ===== APP SHELL ===== -->
+<div class="app-shell" id="app-shell">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main navigation">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">⌚</div>
+        <div class="logo-text">
+          <span class="logo-name">KidWatch</span>
+          <span class="logo-sub">AI</span>
+        </div>
+      </div>
+      <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+    </div>
+
+    <div class="watch-status-card">
+      <div class="watch-avatar">
+        <span class="watch-emoji">👧</span>
+        <span class="status-dot online" id="status-dot" title="Watch Online"></span>
+      </div>
+      <div class="watch-info">
+        <span class="watch-child-name">Emma</span>
+        <span class="watch-status-text" id="watch-status-text">● Online</span>
+      </div>
+      <div class="watch-battery" id="sidebar-battery">
+        <span class="battery-icon">🔋</span>
+        <span id="sidebar-battery-pct">73%</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-link active" id="nav-dashboard" data-section="dashboard" role="menuitem">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Dashboard</span>
+        <span class="nav-badge" id="badge-dashboard"></span>
+      </a>
+      <a href="#" class="nav-link" id="nav-location" data-section="location" role="menuitem">
+        <span class="nav-icon">📍</span>
+        <span class="nav-label">Location</span>
+      </a>
+      <a href="#" class="nav-link" id="nav-health" data-section="health" role="menuitem">
+        <span class="nav-icon">❤️</span>
+        <span class="nav-label">Health</span>
+      </a>
+      <a href="#" class="nav-link" id="nav-alerts" data-section="alerts" role="menuitem">
+        <span class="nav-icon">🔔</span>
+        <span class="nav-label">Alerts &amp; Messages</span>
+        <span class="nav-badge alert" id="badge-alerts">3</span>
+      </a>
+      <a href="#" class="nav-link" id="nav-settings" data-section="settings" role="menuitem">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Settings</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-time">
+        <span id="sidebar-clock" class="sidebar-clock">--:--</span>
+        <span class="sidebar-date" id="sidebar-date"></span>
+      </div>
+      <div class="firmware-tag">v2.4.1 ✓</div>
+    </div>
+  </aside>
+
+  <!-- ===== OVERLAY ===== -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="main-content" id="main-content" role="main">
+
+    <!-- TOP NAV BAR -->
+    <header class="topbar" role="banner">
+      <button class="hamburger" id="hamburger-btn" aria-label="Open sidebar menu">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="topbar-title">
+        <span class="topbar-section-name" id="topbar-section-name">Dashboard</span>
+      </div>
+      <div class="topbar-right">
+        <div class="topbar-watch-status">
+          <span class="status-dot online" id="topbar-status-dot"></span>
+          <span class="topbar-status-label" id="topbar-status-label">Emma's Watch</span>
+        </div>
+        <div class="topbar-time">
+          <span id="topbar-clock">--:--</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============================= -->
+    <!-- SECTION 1: DASHBOARD          -->
+    <!-- ============================= -->
+    <section class="content-section active" id="section-dashboard" aria-label="Dashboard">
+
+      <div class="welcome-banner glass-card animate-fade-in">
+        <div class="welcome-content">
+          <div class="welcome-text">
+            <h1 class="welcome-title">Good Evening, Parent! 👋</h1>
+            <p class="welcome-sub">Emma's watch is active and all systems are normal.</p>
+          </div>
+          <div class="welcome-meta">
+            <div class="last-sync">
+              <span class="sync-icon">🔄</span>
+              <span>Synced <strong id="last-sync-time">2 min ago</strong></span>
+            </div>
+          </div>
+        </div>
+        <div class="welcome-wave" aria-hidden="true"></div>
+      </div>
+
+      <!-- STAT CARDS -->
+      <div class="stat-cards-grid">
+        <div class="stat-card glass-card animate-slide-up" style="--delay:0.05s" id="stat-steps">
+          <div class="stat-card-icon steps-icon">👣</div>
+          <div class="stat-card-body">
+            <span class="stat-label">Steps Today</span>
+            <span class="stat-value" id="steps-value">7,432</span>
+            <div class="stat-bar">
+              <div class="stat-bar-fill steps-fill" style="width:74%"></div>
+            </div>
+            <span class="stat-sub">74% of daily goal</span>
+          </div>
+        </div>
+
+        <div class="stat-card glass-card animate-slide-up" style="--delay:0.1s" id="stat-heartrate">
+          <div class="stat-card-icon hr-icon heartbeat">❤️</div>
+          <div class="stat-card-body">
+            <span class="stat-label">Heart Rate</span>
+            <span class="stat-value" id="hr-value">88 <span class="unit">bpm</span></span>
+            <div class="hr-mini-bar">
+              <span class="hr-range">60</span>
+              <div class="hr-track"><div class="hr-indicator" id="hr-indicator" style="left:46%"></div></div>
+              <span class="hr-range">120</span>
+            </div>
+            <span class="stat-sub" id="hr-status">Normal range</span>
+          </div>
+        </div>
+
+        <div class="stat-card glass-card animate-slide-up" style="--delay:0.15s" id="stat-battery">
+          <div class="stat-card-icon battery-icon">🔋</div>
+          <div class="stat-card-body">
+            <span class="stat-label">Battery</span>
+            <span class="stat-value" id="battery-value">73<span class="unit">%</span></span>
+            <div class="stat-bar">
+              <div class="stat-bar-fill battery-fill" id="battery-bar" style="width:73%"></div>
+            </div>
+            <span class="stat-sub" id="battery-sub">Est. 9h remaining</span>
+          </div>
+        </div>
+
+        <div class="stat-card glass-card animate-slide-up" style="--delay:0.2s" id="stat-location">
+          <div class="stat-card-icon loc-icon ping">📍</div>
+          <div class="stat-card-body">
+            <span class="stat-label">Last Seen</span>
+            <span class="stat-value" id="last-seen-value">2 <span class="unit">min ago</span></span>
+            <span class="stat-sub location-sub" id="location-label">📍 School Zone</span>
+            <span class="stat-sub safe-tag">✅ Safe Zone</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TWO COLUMN LAYOUT -->
+      <div class="dashboard-columns">
+
+        <!-- ACTIVITY TIMELINE -->
+        <div class="glass-card timeline-card animate-slide-up" style="--delay:0.25s">
+          <div class="card-header">
+            <h2 class="card-title">📅 Today's Timeline</h2>
+            <span class="card-badge">Sunday</span>
+          </div>
+          <div class="timeline" id="activity-timeline">
+            <div class="timeline-item done">
+              <div class="timeline-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-time">7:02 AM</span>
+                <span class="timeline-event">⏰ Wake Up Detected</span>
+                <span class="timeline-note">Watch movement spike</span>
+              </div>
+            </div>
+            <div class="timeline-item done">
+              <div class="timeline-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-time">8:15 AM</span>
+                <span class="timeline-event">🏫 Arrived at School</span>
+                <span class="timeline-note">Geofence triggered</span>
+              </div>
+            </div>
+            <div class="timeline-item done">
+              <div class="timeline-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-time">12:10 PM</span>
+                <span class="timeline-event">🍱 Lunch Break</span>
+                <span class="timeline-note">Activity paused 32 min</span>
+              </div>
+            </div>
+            <div class="timeline-item done">
+              <div class="timeline-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-time">2:30 PM</span>
+                <span class="timeline-event">🏃 PE Class</span>
+                <span class="timeline-note">High activity · 1,840 steps</span>
+              </div>
+            </div>
+            <div class="timeline-item done">
+              <div class="timeline-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-time">3:45 PM</span>
+                <span class="timeline-event">🏫 Left School</span>
+                <span class="timeline-note">Geofence exit</span>
+              </div>
+            </div>
+            <div class="timeline-item active">
+              <div class="timeline-dot pulse-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-time">Now</span>
+                <span class="timeline-event">🏠 Near Home</span>
+                <span class="timeline-note">0.3 km from home</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div class="dashboard-right-col">
+
+          <!-- QUICK ALERTS -->
+          <div class="glass-card alerts-panel animate-slide-up" style="--delay:0.3s">
+            <div class="card-header">
+              <h2 class="card-title">⚡ Quick Alerts</h2>
+              <span class="card-badge green">All Clear</span>
+            </div>
+            <div class="quick-alerts-list" id="quick-alerts-list">
+              <div class="quick-alert safe">
+                <span class="qa-icon">🏫</span>
+                <div class="qa-body">
+                  <span class="qa-label">School Zone</span>
+                  <span class="qa-val">Departed 3:45 PM</span>
+                </div>
+                <span class="qa-status safe-badge">Safe</span>
+              </div>
+              <div class="quick-alert safe">
+                <span class="qa-icon">🏠</span>
+                <div class="qa-body">
+                  <span class="qa-label">Home Zone</span>
+                  <span class="qa-val">Approaching</span>
+                </div>
+                <span class="qa-status warning-badge">Near</span>
+              </div>
+              <div class="quick-alert safe">
+                <span class="qa-icon">❤️</span>
+                <div class="qa-body">
+                  <span class="qa-label">Heart Rate</span>
+                  <span class="qa-val">88 bpm · Normal</span>
+                </div>
+                <span class="qa-status safe-badge">OK</span>
+              </div>
+              <div class="quick-alert safe">
+                <span class="qa-icon">🔋</span>
+                <div class="qa-body">
+                  <span class="qa-label">Battery</span>
+                  <span class="qa-val">73% · Good</span>
+                </div>
+                <span class="qa-status safe-badge">Good</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- LIVE HR CHART -->
+          <div class="glass-card chart-card animate-slide-up" style="--delay:0.35s">
+            <div class="card-header">
+              <h2 class="card-title">💓 Live Heart Rate</h2>
+              <span class="live-badge">● LIVE</span>
+            </div>
+            <canvas id="hr-chart-dashboard" class="chart-canvas" height="120" aria-label="Live heart rate chart"></canvas>
+            <div class="hr-chart-labels">
+              <span class="hr-chart-bpm" id="hr-chart-current">88 bpm</span>
+              <span class="hr-chart-avg">Avg: <span id="hr-chart-avg">86</span> bpm</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= -->
+    <!-- SECTION 2: LOCATION           -->
+    <!-- ============================= -->
+    <section class="content-section" id="section-location" aria-label="Location">
+
+      <div class="section-header animate-fade-in">
+        <h1 class="section-title">📍 Live Location</h1>
+        <button class="btn-primary" id="refresh-location-btn" onclick="refreshLocation()">🔄 Refresh</button>
+      </div>
+
+      <div class="location-grid">
+
+        <!-- MAP -->
+        <div class="glass-card map-card animate-fade-in">
+          <div class="map-toolbar">
+            <div class="map-status">
+              <span class="pulse-dot"></span>
+              <span id="map-last-update">Updated 2 min ago</span>
+            </div>
+            <div class="map-coords" id="map-coords">40.7128° N, 74.0060° W</div>
+          </div>
+          <div id="leaflet-map" style="height:420px;border-radius:12px;overflow:hidden;"></div>
+        </div>
+
+        <!-- SAFE ZONES -->
+        <div class="glass-card safezones-card animate-slide-up" style="--delay:0.1s">
+          <div class="card-header">
+            <h2 class="card-title">🛡️ Safe Zones</h2>
+            <button class="btn-icon" onclick="addSafeZone()" title="Add zone">+</button>
+          </div>
+          <div class="safezones-list" id="safezones-list">
+            <div class="safezone-item active-zone">
+              <div class="sz-dot home"></div>
+              <div class="sz-info">
+                <span class="sz-name">🏠 Home</span>
+                <span class="sz-radius">Radius: 200 m</span>
+              </div>
+              <div class="sz-status in-zone">IN ZONE</div>
+            </div>
+            <div class="safezone-item">
+              <div class="sz-dot school"></div>
+              <div class="sz-info">
+                <span class="sz-name">🏫 School</span>
+                <span class="sz-radius">Radius: 300 m</span>
+              </div>
+              <div class="sz-status out-zone">OUT</div>
+            </div>
+            <div class="safezone-item">
+              <div class="sz-dot park"></div>
+              <div class="sz-info">
+                <span class="sz-name">🌳 Park</span>
+                <span class="sz-radius">Radius: 150 m</span>
+              </div>
+              <div class="sz-status out-zone">OUT</div>
+            </div>
+          </div>
+          <button class="btn-secondary full-width" onclick="manageZones()">Manage Zones</button>
+        </div>
+
+      </div>
+
+      <!-- LOCATION HISTORY -->
+      <div class="glass-card animate-slide-up" style="--delay:0.2s">
+        <div class="card-header">
+          <h2 class="card-title">🗺️ Location History — Today</h2>
+        </div>
+        <div class="location-history-list" id="location-history">
+          <div class="loc-hist-item">
+            <span class="lh-time">7:05 AM</span>
+            <span class="lh-dot"></span>
+            <div class="lh-info">
+              <span class="lh-place">🏠 Home</span>
+              <span class="lh-dur">Stayed 1h 12m</span>
+            </div>
+          </div>
+          <div class="loc-hist-item">
+            <span class="lh-time">8:17 AM</span>
+            <span class="lh-dot"></span>
+            <div class="lh-info">
+              <span class="lh-place">🚌 In Transit</span>
+              <span class="lh-dur">23 min</span>
+            </div>
+          </div>
+          <div class="loc-hist-item">
+            <span class="lh-time">8:40 AM</span>
+            <span class="lh-dot"></span>
+            <div class="lh-info">
+              <span class="lh-place">🏫 School</span>
+              <span class="lh-dur">7h 5m</span>
+            </div>
+          </div>
+          <div class="loc-hist-item">
+            <span class="lh-time">3:45 PM</span>
+            <span class="lh-dot"></span>
+            <div class="lh-info">
+              <span class="lh-place">🚌 In Transit</span>
+              <span class="lh-dur">18 min</span>
+            </div>
+          </div>
+          <div class="loc-hist-item active-loc">
+            <span class="lh-time">4:03 PM</span>
+            <span class="lh-dot pulse-dot"></span>
+            <div class="lh-info">
+              <span class="lh-place">🏠 Near Home</span>
+              <span class="lh-dur">● Now</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============================= -->
+    <!-- SECTION 3: HEALTH             -->
+    <!-- ============================= -->
+    <section class="content-section" id="section-health" aria-label="Health">
+
+      <div class="section-header animate-fade-in">
+        <h1 class="section-title">❤️ Health Overview</h1>
+        <div class="date-range-btns">
+          <button class="date-btn active" onclick="setHealthRange(this,'day')">Day</button>
+          <button class="date-btn" onclick="setHealthRange(this,'week')">Week</button>
+          <button class="date-btn" onclick="setHealthRange(this,'month')">Month</button>
+        </div>
+      </div>
+
+      <!-- SUMMARY CARDS -->
+      <div class="health-summary-grid">
+        <div class="health-stat-card glass-card animate-slide-up" style="--delay:0.05s">
+          <div class="hs-icon">👣</div>
+          <div class="hs-val" id="h-steps">7,432</div>
+          <div class="hs-label">Steps</div>
+          <div class="hs-bar"><div class="hs-bar-fill" style="width:74%;background:var(--cyan)"></div></div>
+        </div>
+        <div class="health-stat-card glass-card animate-slide-up" style="--delay:0.1s">
+          <div class="hs-icon">⚡</div>
+          <div class="hs-val" id="h-active">48 min</div>
+          <div class="hs-label">Active Time</div>
+          <div class="hs-bar"><div class="hs-bar-fill" style="width:80%;background:var(--purple)"></div></div>
+        </div>
+        <div class="health-stat-card glass-card animate-slide-up" style="--delay:0.15s">
+          <div class="hs-icon">🔥</div>
+          <div class="hs-val" id="h-cals">312 kcal</div>
+          <div class="hs-label">Calories</div>
+          <div class="hs-bar"><div class="hs-bar-fill" style="width:62%;background:#FF6B6B"></div></div>
+        </div>
+        <div class="health-stat-card glass-card animate-slide-up" style="--delay:0.2s">
+          <div class="hs-icon">😴</div>
+          <div class="hs-val" id="h-sleep">8.5 hrs</div>
+          <div class="hs-label">Sleep</div>
+          <div class="hs-bar"><div class="hs-bar-fill" style="width:85%;background:#845EF7"></div></div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW -->
+      <div class="health-charts-grid">
+
+        <!-- 7-DAY STEPS -->
+        <div class="glass-card chart-card animate-slide-up" style="--delay:0.25s">
+          <div class="card-header">
+            <h2 class="card-title">👣 Steps — Last 7 Days</h2>
+            <span class="card-badge">Goal: 10,000</span>
+          </div>
+          <canvas id="steps-chart" class="chart-canvas" height="180" aria-label="7-day steps bar chart"></canvas>
+        </div>
+
+        <!-- 24H HEART RATE -->
+        <div class="glass-card chart-card animate-slide-up" style="--delay:0.3s">
+          <div class="card-header">
+            <h2 class="card-title">❤️ Heart Rate — 24 Hours</h2>
+            <span class="live-badge">● LIVE</span>
+          </div>
+          <canvas id="hr-history-chart" class="chart-canvas" height="180" aria-label="24 hour heart rate chart"></canvas>
+        </div>
+
+      </div>
+
+      <!-- SPO2 + SLEEP ROW -->
+      <div class="health-bottom-grid">
+
+        <!-- SPO2 GAUGE -->
+        <div class="glass-card spo2-card animate-slide-up" style="--delay:0.35s">
+          <div class="card-header">
+            <h2 class="card-title">🫁 Blood Oxygen (SpO₂)</h2>
+          </div>
+          <div class="spo2-gauge-wrap">
+            <canvas id="spo2-gauge" width="200" height="130" aria-label="SpO2 gauge"></canvas>
+            <div class="spo2-val" id="spo2-val">98%</div>
+            <div class="spo2-label">SpO₂ Level</div>
+          </div>
+          <div class="spo2-status good">✅ Excellent · Normal range 95–100%</div>
+        </div>
+
+        <!-- SLEEP QUALITY -->
+        <div class="glass-card sleep-card animate-slide-up" style="--delay:0.4s">
+          <div class="card-header">
+            <h2 class="card-title">😴 Sleep Quality — Last Night</h2>
+            <span class="card-badge">8h 28m total</span>
+          </div>
+          <canvas id="sleep-chart" class="chart-canvas" height="80" aria-label="Sleep quality timeline"></canvas>
+          <div class="sleep-legend">
+            <span class="sleep-leg-item deep">Deep Sleep</span>
+            <span class="sleep-leg-item light">Light Sleep</span>
+            <span class="sleep-leg-item rem">REM</span>
+            <span class="sleep-leg-item awake">Awake</span>
+          </div>
+          <div class="sleep-stats-row">
+            <div class="sleep-stat"><span class="ss-val">2h 10m</span><span class="ss-label">Deep</span></div>
+            <div class="sleep-stat"><span class="ss-val">4h 18m</span><span class="ss-label">Light</span></div>
+            <div class="sleep-stat"><span class="ss-val">2h 00m</span><span class="ss-label">REM</span></div>
+            <div class="sleep-stat"><span class="ss-val">18 min</span><span class="ss-label">Awake</span></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============================= -->
+    <!-- SECTION 4: ALERTS & MESSAGES  -->
+    <!-- ============================= -->
+    <section class="content-section" id="section-alerts" aria-label="Alerts and Messages">
+
+      <div class="section-header animate-fade-in">
+        <h1 class="section-title">🔔 Alerts &amp; Messages</h1>
+        <button class="btn-secondary" onclick="clearAllAlerts()">Clear All</button>
+      </div>
+
+      <div class="alerts-messages-grid">
+
+        <!-- ALERT FEED -->
+        <div class="glass-card animate-slide-up" style="--delay:0.05s">
+          <div class="card-header">
+            <h2 class="card-title">⚡ Alert Feed</h2>
+            <span class="card-badge alert">3 New</span>
+          </div>
+          <div class="alert-feed" id="alert-feed">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- MESSAGE CENTER -->
+        <div class="glass-card message-card animate-slide-up" style="--delay:0.1s">
+          <div class="card-header">
+            <h2 class="card-title">💬 Message Center</h2>
+            <span class="status-online-badge">● Emma Online</span>
+          </div>
+          <div class="messages-area" id="messages-area">
+            <!-- Populated by JS -->
+          </div>
+          <div class="quick-msg-btns">
+            <button class="quick-msg-btn" onclick="sendQuickMessage('🏠 Heading Home?')">🏠 Heading Home?</button>
+            <button class="quick-msg-btn" onclick="sendQuickMessage('🍽️ Dinner Time!')">🍽️ Dinner Time!</button>
+            <button class="quick-msg-btn" onclick="sendQuickMessage('📞 Call me back!')">📞 Call me back!</button>
+          </div>
+          <div class="message-input-row">
+            <input type="text" id="message-input" class="message-input" placeholder="Send a message to Emma..." aria-label="Message input" />
+            <button class="btn-send" id="send-btn" onclick="sendMessage()" aria-label="Send message">➤</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ALERT SETTINGS -->
+      <div class="glass-card animate-slide-up" style="--delay:0.2s">
+        <div class="card-header">
+          <h2 class="card-title">⚙️ Alert Settings</h2>
+        </div>
+        <div class="alert-settings-grid">
+          <div class="alert-toggle-item">
+            <div class="at-info">
+              <span class="at-icon">📍</span>
+              <div>
+                <span class="at-label">Geofence Alerts</span>
+                <span class="at-sub">Notify when leaving/entering zones</span>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle geofence alerts">
+              <input type="checkbox" checked id="toggle-geofence" onchange="toggleAlert(this,'geofence')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="alert-toggle-item">
+            <div class="at-info">
+              <span class="at-icon">❤️</span>
+              <div>
+                <span class="at-label">Heart Rate Alerts</span>
+                <span class="at-sub">Alert if HR exceeds 120 bpm</span>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle heart rate alerts">
+              <input type="checkbox" checked id="toggle-hr" onchange="toggleAlert(this,'hr')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="alert-toggle-item">
+            <div class="at-info">
+              <span class="at-icon">🔋</span>
+              <div>
+                <span class="at-label">Low Battery Alerts</span>
+                <span class="at-sub">Alert when battery &lt; 20%</span>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle low battery alerts">
+              <input type="checkbox" checked id="toggle-battery-alert" onchange="toggleAlert(this,'battery')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="alert-toggle-item">
+            <div class="at-info">
+              <span class="at-icon">🆘</span>
+              <div>
+                <span class="at-label">SOS Alerts</span>
+                <span class="at-sub">Immediate alert on SOS press</span>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle SOS alerts">
+              <input type="checkbox" checked id="toggle-sos" onchange="toggleAlert(this,'sos')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="alert-toggle-item">
+            <div class="at-info">
+              <span class="at-icon">📶</span>
+              <div>
+                <span class="at-label">Connection Lost</span>
+                <span class="at-sub">Alert if watch goes offline</span>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle connection alerts">
+              <input type="checkbox" checked id="toggle-conn" onchange="toggleAlert(this,'connection')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="alert-toggle-item">
+            <div class="at-info">
+              <span class="at-icon">🛌</span>
+              <div>
+                <span class="at-label">Sleep Reports</span>
+                <span class="at-sub">Morning sleep quality summary</span>
+              </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle sleep reports">
+              <input type="checkbox" id="toggle-sleep" onchange="toggleAlert(this,'sleep')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============================= -->
+    <!-- SECTION 5: SETTINGS           -->
+    <!-- ============================= -->
+    <section class="content-section" id="section-settings" aria-label="Settings">
+
+      <div class="section-header animate-fade-in">
+        <h1 class="section-title">⚙️ Settings</h1>
+        <button class="btn-primary" onclick="saveSettings()">💾 Save Changes</button>
+      </div>
+
+      <div class="settings-grid">
+
+        <!-- WATCH PROFILE -->
+        <div class="glass-card animate-slide-up" style="--delay:0.05s">
+          <div class="card-header">
+            <h2 class="card-title">👧 Watch Profile</h2>
+          </div>
+          <div class="profile-section">
+            <div class="profile-avatar-upload">
+              <div class="profile-avatar" id="profile-avatar-display">👧</div>
+              <button class="btn-secondary sm" onclick="document.getElementById('avatar-upload').click()">Change Photo</button>
+              <input type="file" id="avatar-upload" accept="image/*" style="display:none" onchange="handleAvatarChange(event)" aria-label="Upload avatar photo" />
+            </div>
+            <div class="profile-fields">
+              <div class="form-group">
+                <label class="form-label" for="child-name">Child's Name</label>
+                <input class="form-input" type="text" id="child-name" value="Emma" aria-label="Child name" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="watch-name">Watch Name</label>
+                <input class="form-input" type="text" id="watch-name" value="Emma's KidWatch" aria-label="Watch name" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="child-dob">Date of Birth</label>
+                <input class="form-input" type="date" id="child-dob" value="2016-03-12" aria-label="Child date of birth" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WiFi NETWORKS -->
+        <div class="glass-card animate-slide-up" style="--delay:0.1s">
+          <div class="card-header">
+            <h2 class="card-title">📶 WiFi Networks</h2>
+            <button class="btn-icon" onclick="addWifi()">+</button>
+          </div>
+          <div class="wifi-list">
+            <div class="wifi-item connected">
+              <span class="wifi-icon">📶</span>
+              <div class="wifi-info">
+                <span class="wifi-name">HomeNetwork_5G</span>
+                <span class="wifi-status">● Connected · Excellent</span>
+              </div>
+              <button class="btn-danger sm">Remove</button>
+            </div>
+            <div class="wifi-item">
+              <span class="wifi-icon">📶</span>
+              <div class="wifi-info">
+                <span class="wifi-name">School_Staff_WiFi</span>
+                <span class="wifi-status">Saved</span>
+              </div>
+              <button class="btn-danger sm">Remove</button>
+            </div>
+            <button class="btn-secondary full-width mt-10" onclick="addWifi()">+ Add Network</button>
+          </div>
+        </div>
+
+        <!-- GEOFENCE MANAGEMENT -->
+        <div class="glass-card animate-slide-up" style="--delay:0.15s">
+          <div class="card-header">
+            <h2 class="card-title">🗺️ Geofence Zones</h2>
+            <button class="btn-icon" onclick="addSafeZone()">+</button>
+          </div>
+          <div class="geofence-list">
+            <div class="geofence-item">
+              <div class="gf-color home-color"></div>
+              <div class="gf-info">
+                <span class="gf-name">🏠 Home</span>
+                <span class="gf-addr">123 Maple St</span>
+              </div>
+              <div class="gf-radius-control">
+                <input type="range" min="50" max="500" value="200" class="radius-slider" id="home-radius" oninput="updateRadius(this,'home')" aria-label="Home zone radius" />
+                <span class="radius-val" id="home-radius-val">200m</span>
+              </div>
+            </div>
+            <div class="geofence-item">
+              <div class="gf-color school-color"></div>
+              <div class="gf-info">
+                <span class="gf-name">🏫 School</span>
+                <span class="gf-addr">456 Oak Ave</span>
+              </div>
+              <div class="gf-radius-control">
+                <input type="range" min="50" max="500" value="300" class="radius-slider" id="school-radius" oninput="updateRadius(this,'school')" aria-label="School zone radius" />
+                <span class="radius-val" id="school-radius-val">300m</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOTIFICATION PREFERENCES -->
+        <div class="glass-card animate-slide-up" style="--delay:0.2s">
+          <div class="card-header">
+            <h2 class="card-title">🔔 Notification Preferences</h2>
+          </div>
+          <div class="notif-prefs">
+            <div class="form-group">
+              <label class="form-label" for="notif-method">Notify Via</label>
+              <select class="form-input" id="notif-method" aria-label="Notification method">
+                <option>Push Notification + SMS</option>
+                <option>Push Notification Only</option>
+                <option>SMS Only</option>
+                <option>Email + Push</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="quiet-start">Quiet Hours Start</label>
+              <input class="form-input" type="time" id="quiet-start" value="21:00" aria-label="Quiet hours start time" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="quiet-end">Quiet Hours End</label>
+              <input class="form-input" type="time" id="quiet-end" value="07:00" aria-label="Quiet hours end time" />
+            </div>
+          </div>
+        </div>
+
+        <!-- PARENT PIN -->
+        <div class="glass-card animate-slide-up" style="--delay:0.25s">
+          <div class="card-header">
+            <h2 class="card-title">🔐 Parent PIN</h2>
+          </div>
+          <div class="pin-section">
+            <p class="pin-desc">Set a 4-digit PIN to secure settings and lock the watch remotely.</p>
+            <div class="pin-inputs" id="pin-inputs">
+              <input type="password" maxlength="1" class="pin-digit" id="pin-1" aria-label="PIN digit 1" />
+              <input type="password" maxlength="1" class="pin-digit" id="pin-2" aria-label="PIN digit 2" />
+              <input type="password" maxlength="1" class="pin-digit" id="pin-3" aria-label="PIN digit 3" />
+              <input type="password" maxlength="1" class="pin-digit" id="pin-4" aria-label="PIN digit 4" />
+            </div>
+            <button class="btn-primary" onclick="savePin()">Set PIN</button>
+            <button class="btn-secondary" onclick="lockWatch()">🔒 Lock Watch Now</button>
+          </div>
+        </div>
+
+        <!-- FIRMWARE + OTA -->
+        <div class="glass-card animate-slide-up" style="--delay:0.3s">
+          <div class="card-header">
+            <h2 class="card-title">📦 Firmware &amp; Updates</h2>
+          </div>
+          <div class="firmware-section">
+            <div class="firmware-info-row">
+              <div class="fw-item">
+                <span class="fw-label">Current Version</span>
+                <span class="fw-val">v2.4.1</span>
+              </div>
+              <div class="fw-item">
+                <span class="fw-label">Latest Version</span>
+                <span class="fw-val new">v2.5.0 ✨</span>
+              </div>
+              <div class="fw-item">
+                <span class="fw-label">Last Updated</span>
+                <span class="fw-val">May 10, 2026</span>
+              </div>
+            </div>
+            <div class="ota-update-box">
+              <div class="ota-info">
+                <span class="ota-label">Update Available</span>
+                <span class="ota-desc">v2.5.0 — Improved GPS accuracy, sleep tracking, bug fixes</span>
+              </div>
+              <button class="btn-primary" id="ota-btn" onclick="startOTA()">⬆️ Update Now</button>
+            </div>
+            <div class="ota-progress-wrap" id="ota-progress-wrap" style="display:none">
+              <div class="ota-progress-label">Downloading update... <span id="ota-pct">0</span>%</div>
+              <div class="ota-progress-bar"><div class="ota-progress-fill" id="ota-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EMERGENCY CONTACTS -->
+        <div class="glass-card animate-slide-up full-span" style="--delay:0.35s">
+          <div class="card-header">
+            <h2 class="card-title">🆘 Emergency Contacts</h2>
+            <button class="btn-icon" onclick="addEmergencyContact()">+</button>
+          </div>
+          <div class="emergency-contacts-list" id="emergency-contacts">
+            <div class="ec-item">
+              <div class="ec-avatar">👤</div>
+              <div class="ec-info">
+                <span class="ec-name">Mom (You)</span>
+                <span class="ec-phone">+1 (555) 012-3456</span>
+              </div>
+              <span class="ec-primary-badge">Primary</span>
+            </div>
+            <div class="ec-item">
+              <div class="ec-avatar">👤</div>
+              <div class="ec-info">
+                <span class="ec-name">Dad</span>
+                <span class="ec-phone">+1 (555) 098-7654</span>
+              </div>
+              <button class="btn-danger sm">Remove</button>
+            </div>
+            <div class="ec-item">
+              <div class="ec-avatar">👤</div>
+              <div class="ec-info">
+                <span class="ec-name">Grandma</span>
+                <span class="ec-phone">+1 (555) 111-2222</span>
+              </div>
+              <button class="btn-danger sm">Remove</button>
+            </div>
+          </div>
+          <button class="btn-secondary" onclick="addEmergencyContact()">+ Add Contact</button>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- App JS -->
+<script src="app.js"></script>
+</body>
+</html>
